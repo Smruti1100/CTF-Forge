@@ -1,0 +1,20 @@
+[Unit]
+Description=CTF Forge static server
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/opt/ctf-forge/ctf-forge-server
+WorkingDirectory=/opt/ctf-forge
+DynamicUser=yes
+LoadCredential=server.key:/opt/ctf-forge/certs/server.key
+LoadCredential=server.pem:/opt/ctf-forge/certs/server.pem
+Environment=FORGE_CERTS=%d
+Restart=on-failure
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

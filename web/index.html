@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CTF Forge</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <div><h1>CTF FORGE</h1><p>Capture. Analyze. Understand.</p></div>
+    <div id="status" role="status">Loading engine…</div>
+  </header>
+  <main>
+    <nav id="modules" aria-label="Modules"></nav>
+    <section aria-label="Workbench">
+      <h2>Input</h2>
+      <label id="drop">Drop a challenge file here or click to choose
+        <input type="file" id="file">
+      </label>
+      <textarea id="text" rows="4" placeholder="…or paste text here"></textarea>
+      <p id="source">No input yet</p>
+      <h2>Tool</h2>
+      <div class="row">
+        <select id="tool" aria-label="Tool"></select>
+        <button id="run" disabled>Run</button>
+        <button id="chain" disabled>Use output as input</button>
+      </div>
+      <p id="desc"></p>
+      <h2>Result</h2>
+      <dl id="report"></dl>
+      <pre id="preview"></pre>
+    </section>
+  </main>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
