@@ -1,4 +1,4 @@
-# CTF Forge v0.1
+# CTF Forge v0.2
 
 Runs in your browser (Rust/WASM). The server only serves files over HTTPS.
 Replace 192.168.1.50 below with your Hosting machine's IP. Give the laptop a fixed
@@ -9,7 +9,7 @@ IP (DHCP reservation on your router), because the certificate is tied to it.
     sudo apt update && sudo apt install -y build-essential curl unzip
     curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
     . "$HOME/.cargo/env"
-    unzip ctf-forge-v0.1.zip && cd ctf-forge
+    unzip ctf-forge-v0.2.zip && cd ctf-forge
     cargo build --release -p ctf-forge-server
 
 The WASM engine is already built in web/pkg. Install:
@@ -35,20 +35,30 @@ The CA is limited to your server's address and its private key is never saved.
 The certificate lasts 820 days; to renew, delete the certs folder, run
 gen-cert again and re-import ca.pem.
 
+## Run on one Windows laptop (no server)
+Needs Python. In the ctf-forge folder:
+
+    py -m http.server 8000 --bind 127.0.0.1 --directory web
+
+Open http://localhost:8000 (press Ctrl+F5 after upgrading).
+
+## Layout
+- crates/core: shared Tool/Session contract
+- crates/forensics, crates/encoding: module crates (depend only on core)
+- crates/wasm: integration; its registry() lists the modules
+- crates/server: HTTPS static server
+- web: interface only
+
 ## Development
-
-After changing Rust code in crates/core or crates/wasm:
-
     rustup target add wasm32-unknown-unknown
     cargo install wasm-pack --locked
-    cargo test -p forge-core
+    cargo test
     ./build.sh
 
-Then copy the binary and web/ to /opt/ctf-forge again, bump CACHE in web/sw.js
-and run `sudo systemctl restart ctf-forge`.
+Then copy the binary and web/ to /opt/ctf-forge, bump CACHE in web/sw.js and
+run `sudo systemctl restart ctf-forge`.
 
 ## Adding a tool
-
-1. Create crates/core/src/tools/my_tool.rs implementing `Tool`.
-2. Add it to tools/mod.rs and to `registry()` in lib.rs.
-The dropdown in the UI picks it up automatically.
+Implement `Tool` and `Session` in a module crate and add it to that crate's
+`tools()`. For a new module crate, also add it to the workspace members and to
+`registry()` in crates/wasm/src/lib.rs. The UI builds itself from `ToolInfo`.

@@ -1,105 +1,105 @@
-//! Common tool format. Every tool is `bytes in -> Output`, and `Output::bytes`
-//! can be fed into the next tool, so the pipeline needs no rewrites later.
+//! Shared contract for CTF Forge modules. No browser, server or UI code.
+//!
+//! A [`Tool`] starts a [`Session`], which is fed the input in chunks and then
+//! finished into an [`Output`]. Chunking keeps memory bounded on large files.
+#![deny(missing_docs)]
+
 use std::collections::BTreeMap;
 
 use serde::Serialize;
 
-mod tools;
-pub use tools::file_info::Inspector;
-
-/// Largest input a tool accepts in one piece. File info streams and has no such limit.
+/// Largest input accepted by tools that must hold the whole input.
 pub const MAX_INPUT: usize = 64 * 1024 * 1024;
 
+/// Tool options, by [`ParamSpec::id`].
 pub type Params = BTreeMap<String, String>;
 
+/// Describes one option so any interface can draw a control for it.
 #[derive(Serialize)]
-pub struct ToolInfo {
+pub struct ParamSpec {
+    /// Key in [`Params`].
     pub id: &'static str,
-    pub name: &'static str,
-    pub description: &'static str,
+    /// Text shown to the user.
+    pub label: &'static str,
+    /// Value used when the option is absent.
+    pub default: &'static str,
+    /// Allowed values; empty means free text.
+    pub choices: &'static [&'static str],
 }
 
+/// Describes a tool.
+#[derive(Serialize)]
+pub struct ToolInfo {
+    /// Stable identifier.
+    pub id: &'static str,
+    /// Display name.
+    pub name: &'static str,
+    /// One-line description.
+    pub description: &'static str,
+    /// Options the tool accepts.
+    pub params: &'static [ParamSpec],
+}
+
+/// One labelled finding.
 #[derive(Serialize, Debug, PartialEq)]
 pub struct Field {
+    /// Name of the finding.
     pub label: String,
+    /// Its value.
     pub value: String,
 }
 
 impl Field {
+    /// Builds a finding.
     pub fn new(label: &str, value: impl Into<String>) -> Self {
         Field { label: label.into(), value: value.into() }
     }
 }
 
-#[derive(Debug)]
+/// Result of a tool.
+#[derive(Debug, Default)]
 pub struct Output {
-    /// Human-readable findings.
+    /// Findings.
     pub report: Vec<Field>,
-    /// Data passed to the next tool.
-    pub bytes: Vec<u8>,
+    /// Text to display. When `None`, interfaces preview `data`.
+    pub text: Option<String>,
+    /// New data for the next tool. `None` means the input passes through unchanged.
+    pub data: Option<Vec<u8>>,
 }
 
+/// One run of a tool.
+pub trait Session {
+    /// Input offset of the first byte the caller should feed.
+    fn start_offset(&self) -> u64 {
+        0
+    }
+    /// Takes the next chunk. Returns `false` once no more input is needed.
+    fn update(&mut self, chunk: &[u8]) -> Result<bool, String>;
+    /// Produces the result.
+    fn finish(self: Box<Self>) -> Result<Output, String>;
+}
+
+/// A tool provided by a module crate.
 pub trait Tool: Sync {
+    /// Describes the tool.
     fn info(&self) -> ToolInfo;
-    fn run(&self, input: &[u8], params: &Params) -> Result<Output, String>;
+    /// Starts a run, validating the options.
+    fn start(&self, params: &Params) -> Result<Box<dyn Session>, String>;
 }
 
-/// Add new tools here; the UI builds its list from this.
-pub fn registry() -> &'static [&'static dyn Tool] {
-    &[&tools::file_info::FileInfo, &tools::base64_decode::Base64Decode]
+/// Returns the option's value, or its default.
+pub fn param<'a>(params: &'a Params, id: &str, default: &'a str) -> &'a str {
+    params.get(id).map_or(default, String::as_str)
 }
 
-pub fn run(id: &str, input: &[u8], params: &Params) -> Result<Output, String> {
-    if input.len() > MAX_INPUT {
-        return Err(format!("Input is larger than the {} MiB tool limit", MAX_INPUT >> 20));
+/// Runs a tool over input already in memory (native interfaces and tests).
+pub fn run(tool: &dyn Tool, input: &[u8], params: &Params) -> Result<Output, String> {
+    let mut session = tool.start(params)?;
+    let start = usize::try_from(session.start_offset()).unwrap_or(usize::MAX).min(input.len());
+    for chunk in input[start..].chunks(1 << 20) {
+        if !session.update(chunk)? {
+            break;
+        }
     }
-    registry()
-        .iter()
-        .find(|t| t.info().id == id)
-        .ok_or_else(|| format!("Unknown tool: {id}"))?
-        .run(input, params)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn field<'a>(o: &'a Output, label: &str) -> &'a str {
-        &o.report.iter().find(|f| f.label == label).unwrap().value
-    }
-
-    #[test]
-    fn file_info_reports_size_type_and_hash() {
-        let o = run("file-info", b"abc", &Params::new()).unwrap();
-        assert_eq!(field(&o, "Size"), "3 bytes");
-        assert_eq!(
-            field(&o, "SHA-256"),
-            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
-        );
-        assert_eq!(o.bytes, b"abc");
-    }
-
-    #[test]
-    fn chunked_inspection_matches_whole() {
-        let data = b"\x89PNG\r\n\x1a\nrest of file";
-        let mut i = Inspector::new();
-        data.chunks(3).for_each(|c| i.update(c));
-        let whole = run("file-info", data, &Params::new()).unwrap();
-        assert_eq!(i.finish(), whole.report);
-        assert_eq!(field(&whole, "Type (magic bytes)"), "PNG image");
-    }
-
-    #[test]
-    fn base64_output_feeds_next_tool() {
-        let first = run("base64-decode", b"ZmxhZ3th\nYmN9", &Params::new()).unwrap();
-        assert_eq!(first.bytes, b"flag{abc}");
-        assert!(run("file-info", &first.bytes, &Params::new()).is_ok());
-    }
-
-    #[test]
-    fn bad_input_is_an_error_not_a_panic() {
-        assert!(run("base64-decode", b"!!!", &Params::new()).is_err());
-        assert!(run("nope", b"", &Params::new()).is_err());
-        assert!(run("file-info", b"", &Params::new()).is_ok());
-    }
+    session.finish()
 }

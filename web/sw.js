@@ -1,5 +1,5 @@
 // Network first, cached copy when the server is off. Bump CACHE each release.
-const CACHE = "forge-v0.1";
+const CACHE = "forge-v0.2";
 const FILES = ["./", "index.html", "style.css", "app.js", "worker.js",
   "pkg/forge_wasm.js", "pkg/forge_wasm_bg.wasm"];
 

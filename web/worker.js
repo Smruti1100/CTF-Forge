@@ -1,29 +1,30 @@
-// All processing runs here, off the UI thread.
-import init, { list_tools, run_tool, Inspector } from "./pkg/forge_wasm.js";
+// Moves bytes between the page and the engine. No processing logic lives here.
+import init, { list_tools, Session } from "./pkg/forge_wasm.js";
 
 const CHUNK = 4 * 1024 * 1024;
-const MAX_INPUT = 64 * 1024 * 1024; // matches forge-core
 let lastOutput = null;
-
 const ready = init();
 
-async function run({ tool, input }) {
-  // File info streams, so it works on files of any size.
-  if (tool === "file-info" && input instanceof Blob) {
-    const inspector = new Inspector();
-    for (let at = 0; at < input.size; at += CHUNK) {
-      inspector.update(new Uint8Array(await input.slice(at, at + CHUNK).arrayBuffer()));
-    }
-    lastOutput = input;
-    return { report: JSON.parse(inspector.finish()), preview: "", length: input.size, passthrough: true };
-  }
-  if (input.size > MAX_INPUT) throw new Error("This tool is limited to 64 MiB of input");
-  const result = run_tool(tool, new Uint8Array(await input.arrayBuffer()));
+async function run({ tool, params, input }) {
+  const session = new Session(tool, JSON.stringify(params));
+  let finished = false;
   try {
-    lastOutput = new Blob([result.bytes]);
-    return JSON.parse(result.summary);
+    for (let at = session.start_offset(); at < input.size; at += CHUNK) {
+      const chunk = await input.slice(at, at + CHUNK).arrayBuffer();
+      if (!session.update(new Uint8Array(chunk))) break;
+      postMessage({ type: "progress", done: Math.min(at + CHUNK, input.size) / input.size });
+    }
+    finished = true; // finish() consumes the session
+    const result = session.finish();
+    try {
+      const data = result.take_data();
+      lastOutput = data === undefined ? input : new Blob([data]);
+      return JSON.parse(result.summary);
+    } finally {
+      result.free();
+    }
   } finally {
-    result.free();
+    if (!finished) session.free();
   }
 }
 
@@ -34,6 +35,8 @@ onmessage = async ({ data }) => {
     if (data.type === "run") postMessage({ type: "result", ...(await run(data)) });
     if (data.type === "output") postMessage({ type: "output", blob: lastOutput });
   } catch (e) {
-    postMessage({ type: "error", message: String(e.message || e) });
+    // A trapped WASM instance can't be trusted again.
+    const fatal = e instanceof WebAssembly.RuntimeError;
+    postMessage({ type: "error", fatal, message: String(e.message || e) });
   }
 };

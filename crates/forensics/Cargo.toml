@@ -1,0 +1,8 @@
+[package]
+name = "forge-forensics"
+version = "0.2.0"
+edition = "2021"
+
+[dependencies]
+forge-core = { path = "../core" }
+sha2 = "0.10"

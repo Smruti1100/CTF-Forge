@@ -1,47 +1,79 @@
-export class Inspector {
+/**
+ * A running tool.
+ */
+export class Session {
     __destroy_into_raw() {
         const ptr = this.__wbg_ptr;
         this.__wbg_ptr = 0;
-        InspectorFinalization.unregister(this);
+        SessionFinalization.unregister(this);
         return ptr;
     }
     free() {
         const ptr = this.__destroy_into_raw();
-        wasm.__wbg_inspector_free(ptr, 0);
+        wasm.__wbg_session_free(ptr, 0);
     }
     /**
-     * @returns {string}
+     * @returns {ToolResult}
      */
     finish() {
-        let deferred1_0;
-        let deferred1_1;
-        try {
-            const ptr = this.__destroy_into_raw();
-            const ret = wasm.inspector_finish(ptr);
-            deferred1_0 = ret[0];
-            deferred1_1 = ret[1];
-            return getStringFromWasm0(ret[0], ret[1]);
-        } finally {
-            wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
+        const ptr = this.__destroy_into_raw();
+        const ret = wasm.session_finish(ptr);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
         }
+        return ToolResult.__wrap(ret[0]);
     }
-    constructor() {
-        const ret = wasm.inspector_new();
-        this.__wbg_ptr = ret;
-        InspectorFinalization.register(this, this.__wbg_ptr, this);
+    /**
+     * @param {string} id
+     * @param {string} params_json
+     */
+    constructor(id, params_json) {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(params_json, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.session_new(ptr0, len0, ptr1, len1);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        this.__wbg_ptr = ret[0];
+        SessionFinalization.register(this, this.__wbg_ptr, this);
         return this;
     }
     /**
+     * f64 is exact for any real file size and is what JavaScript slices with.
+     * @returns {number}
+     */
+    start_offset() {
+        const ret = wasm.session_start_offset(this.__wbg_ptr);
+        return ret;
+    }
+    /**
      * @param {Uint8Array | number[]} chunk
+     * @returns {boolean}
      */
     update(chunk) {
         const ptr0 = passArray8ToWasm0(chunk, wasm.__wbindgen_malloc);
         const len0 = WASM_VECTOR_LEN;
-        wasm.inspector_update(this.__wbg_ptr, ptr0, len0);
+        const ret = wasm.session_update(this.__wbg_ptr, ptr0, len0);
+        if (ret[2]) {
+            throw takeFromExternrefTable0(ret[1]);
+        }
+        return ret[0] !== 0;
     }
 }
-if (Symbol.dispose) Inspector.prototype[Symbol.dispose] = Inspector.prototype.free;
+if (Symbol.dispose) Session.prototype[Symbol.dispose] = Session.prototype.free;
 
+/**
+ * Result handed to JavaScript.
+ */
 export class ToolResult {
     static __wrap(ptr) {
         const obj = Object.create(ToolResult.prototype);
@@ -60,15 +92,6 @@ export class ToolResult {
         wasm.__wbg_toolresult_free(ptr, 0);
     }
     /**
-     * @returns {Uint8Array}
-     */
-    get bytes() {
-        const ret = wasm.toolresult_bytes(this.__wbg_ptr);
-        var v1 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
-        wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
-        return v1;
-    }
-    /**
      * @returns {string}
      */
     get summary() {
@@ -83,10 +106,24 @@ export class ToolResult {
             wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
         }
     }
+    /**
+     * New data, or undefined when the input passes through.
+     * @returns {Uint8Array | undefined}
+     */
+    take_data() {
+        const ret = wasm.toolresult_take_data(this.__wbg_ptr);
+        let v1;
+        if (ret[0] !== 0) {
+            v1 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
+            wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
+        }
+        return v1;
+    }
 }
 if (Symbol.dispose) ToolResult.prototype[Symbol.dispose] = ToolResult.prototype.free;
 
 /**
+ * Tool descriptions as JSON.
  * @returns {string}
  */
 export function list_tools() {
@@ -100,30 +137,6 @@ export function list_tools() {
     } finally {
         wasm.__wbindgen_free(deferred1_0, deferred1_1, 1);
     }
-}
-
-/**
- * @param {string} id
- * @param {Uint8Array | number[]} input
- * @returns {ToolResult}
- */
-export function run_tool(id, input) {
-    let ptr0, len0, ptr1, len1;
-    try {
-        ptr0 = passStringToWasm0(id, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
-        len0 = WASM_VECTOR_LEN;
-        ptr1 = passArray8ToWasm0(input, wasm.__wbindgen_malloc);
-        len1 = WASM_VECTOR_LEN;
-    } catch (e) {
-        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
-        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
-        throw e;
-    }
-    const ret = wasm.run_tool(ptr0, len0, ptr1, len1);
-    if (ret[2]) {
-        throw takeFromExternrefTable0(ret[1]);
-    }
-    return ToolResult.__wrap(ret[0]);
 }
 function __wbg_get_imports() {
     const import0 = {
@@ -150,9 +163,9 @@ function __wbg_get_imports() {
     };
 }
 
-const InspectorFinalization = (typeof FinalizationRegistry === 'undefined')
+const SessionFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
-    : new FinalizationRegistry(ptr => wasm.__wbg_inspector_free(ptr, 1));
+    : new FinalizationRegistry(ptr => wasm.__wbg_session_free(ptr, 1));
 const ToolResultFinalization = (typeof FinalizationRegistry === 'undefined')
     ? { register: () => {}, unregister: () => {} }
     : new FinalizationRegistry(ptr => wasm.__wbg_toolresult_free(ptr, 1));
