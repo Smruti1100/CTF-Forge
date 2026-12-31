@@ -1,10 +1,10 @@
 # CTF Forge v0.3
 
 Runs in your browser (Rust/WASM). The server only serves files over HTTPS.
-Replace 192.168.1.50 below with your HCL laptop's IP. Give the laptop a fixed
+Replace 192.168.1.50 below with your server hosting device IP. Give the laptop a fixed
 IP (DHCP reservation on your router), because the certificate is tied to it.
 
-## 1. HCL laptop (Ubuntu Server)
+## 1. Ubuntu Server
 
     sudo apt update && sudo apt install -y build-essential curl unzip
     curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
@@ -22,7 +22,7 @@ The WASM engine is already built in web/pkg. Install:
     sudo systemctl daemon-reload && sudo systemctl enable --now ctf-forge
     sudo ufw allow 8443/tcp      # only matters if ufw is enabled
 
-## 2. HP OMEN (Windows)
+## 2. Main Device
 
 Copy the certificate (ca.pem only, never server.key), then trust it. In PowerShell:
 
@@ -35,7 +35,7 @@ The CA is limited to your server's address and its private key is never saved.
 The certificate lasts 820 days; to renew, delete the certs folder, run
 gen-cert again and re-import ca.pem.
 
-## Run on one Windows laptop (no server)
+## Run on one Main device (no server)
 Needs Python. In the ctf-forge folder:
 
     py -m http.server 8000 --bind 127.0.0.1 --directory web
