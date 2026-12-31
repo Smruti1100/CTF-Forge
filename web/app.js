@@ -1,18 +1,39 @@
 // Challenge data is only ever written with textContent, never as HTML.
 const $ = (id) => document.getElementById(id);
 
-const MODULES = [
-  ["Forensics", ""], ["Crypto & Encoding", "v0.3"], ["Steganography", "v0.4"],
-  ["Utilities", "v0.5"], ["Network", "v0.6"], ["Web CTF", "v0.7"],
-  ["Reverse Engineering", "v0.8"], ["Workspace", "v1.0"],
+// Modules that have no tools yet. Built modules come from the engine.
+const PLANNED = [
+  ["Steganography", "v0.4"], ["Utilities", "v0.5"], ["Network", "v0.6"],
+  ["Web CTF", "v0.7"], ["Reverse Engineering", "v0.8"], ["Workspace", "v1.0"],
 ];
-for (const [name, version] of MODULES) {
-  const card = document.createElement("div");
-  const note = document.createElement("small");
-  card.textContent = name;
-  note.textContent = version ? `Planned for ${version}` : "Basics ready";
-  card.append(note);
-  $("modules").append(card);
+
+function card(name, note, onclick) {
+  const element = document.createElement(onclick ? "button" : "div");
+  const small = document.createElement("small");
+  element.textContent = name;
+  small.textContent = note;
+  element.append(small);
+  if (onclick) element.onclick = onclick;
+  return element;
+}
+
+function showModules() {
+  const names = [...new Set(tools.map((t) => t.module))];
+  const built = names.map((name) => {
+    const own = tools.filter((t) => t.module === name);
+    return card(name, `${own.length} tools`, () => {
+      $("tool").value = own[0].id;
+      pickTool();
+    });
+  });
+  const planned = PLANNED.map(([name, version]) => card(name, `Planned for ${version}`));
+  $("modules").replaceChildren(...built, ...planned);
+  $("tool").replaceChildren(...names.map((name) => {
+    const group = document.createElement("optgroup");
+    group.label = name;
+    group.append(...tools.filter((t) => t.module === name).map((t) => new Option(t.name, t.id)));
+    return group;
+  }));
 }
 
 let worker, tools = [], input = null, busy = false;
@@ -53,7 +74,7 @@ function start() {
     if (data.type === "tools") {
       const chosen = $("tool").value;
       tools = data.tools;
-      $("tool").replaceChildren(...tools.map((t) => new Option(t.name, t.id)));
+      showModules();
       if (chosen) $("tool").value = chosen;
       pickTool();
       $("status").textContent = "Engine ready · local processing";

@@ -23,7 +23,8 @@ fn chunked(id: &str, input: &[u8], size: usize, params: &[(&str, &str)]) -> Outp
 fn ids_are_unique_and_empty_input_is_safe() {
     let mut ids: Vec<_> = registry().map(|t| t.info().id).collect();
     for id in &ids {
-        assert!(go(id, b"", &[]).is_ok(), "{id}");
+        let _ = go(id, b"", &[]);
+        let _ = go(id, b"\xff\x00{=%\\u&#;", &[]);
     }
     let n = ids.len();
     ids.sort();

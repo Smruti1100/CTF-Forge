@@ -1,15 +1,15 @@
-# CTF Forge v0.2
+# CTF Forge v0.3
 
 Runs in your browser (Rust/WASM). The server only serves files over HTTPS.
-Replace 192.168.1.50 below with your Hosting machine's IP. Give the laptop a fixed
+Replace 192.168.1.50 below with your HCL laptop's IP. Give the laptop a fixed
 IP (DHCP reservation on your router), because the certificate is tied to it.
 
-## 1. Ubuntu Server (Hosting Machine)
+## 1. HCL laptop (Ubuntu Server)
 
     sudo apt update && sudo apt install -y build-essential curl unzip
     curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
     . "$HOME/.cargo/env"
-    unzip ctf-forge-v0.2.zip && cd ctf-forge
+    unzip ctf-forge-v0.3.zip && cd ctf-forge
     cargo build --release -p ctf-forge-server
 
 The WASM engine is already built in web/pkg. Install:
@@ -22,7 +22,7 @@ The WASM engine is already built in web/pkg. Install:
     sudo systemctl daemon-reload && sudo systemctl enable --now ctf-forge
     sudo ufw allow 8443/tcp      # only matters if ufw is enabled
 
-## 2. Main PC/Laptop
+## 2. HP OMEN (Windows)
 
 Copy the certificate (ca.pem only, never server.key), then trust it. In PowerShell:
 
@@ -44,7 +44,7 @@ Open http://localhost:8000 (press Ctrl+F5 after upgrading).
 
 ## Layout
 - crates/core: shared Tool/Session contract
-- crates/forensics, crates/encoding: module crates (depend only on core)
+- crates/forensics, crates/encoding, crates/crypto: module crates
 - crates/wasm: integration; its registry() lists the modules
 - crates/server: HTTPS static server
 - web: interface only
@@ -61,4 +61,8 @@ run `sudo systemctl restart ctf-forge`.
 ## Adding a tool
 Implement `Tool` and `Session` in a module crate and add it to that crate's
 `tools()`. For a new module crate, also add it to the workspace members and to
-`registry()` in crates/wasm/src/lib.rs. The UI builds itself from `ToolInfo`.
+`modules()` in crates/wasm/src/lib.rs. The UI builds itself from that list.
+
+## Notes
+- The crypto tools are for CTF challenges, not for protecting real data.
+- The substitution solver's letter statistics come from the Python documentation (PSF licence).

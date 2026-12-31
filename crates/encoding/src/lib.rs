@@ -2,11 +2,18 @@
 #![deny(missing_docs)]
 
 use base64::{engine::general_purpose::STANDARD, Engine};
+mod auto;
+pub mod codec;
+mod jwt;
+
+pub use auto::AutoDecode;
+pub use codec::Convert;
+pub use jwt::Jwt;
 use forge_core::{Field, Output, Params, Session, Tool, ToolInfo, MAX_INPUT};
 
 /// Every tool in this module.
 pub fn tools() -> &'static [&'static dyn Tool] {
-    &[&Base64Decode]
+    &[&Base64Decode, &Convert, &AutoDecode, &Jwt]
 }
 
 /// Standard Base64 decoder.

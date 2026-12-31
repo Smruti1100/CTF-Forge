@@ -1,15 +1,27 @@
 //! Integration layer: the one place that knows which modules exist.
 
-use forge_core::{Field, Params, Tool};
+use forge_core::{Field, Params, Tool, ToolInfo};
 use serde::Serialize;
 use wasm_bindgen::prelude::*;
 
 /// Most output text sent to the page.
 const PREVIEW: usize = 64 * 1024;
 
-/// All tools from all modules. Add a new module crate here.
+/// A module's display name and its tools.
+type Module = (&'static str, &'static [&'static dyn Tool]);
+
+/// Every module. A new module crate is added here and nowhere else in the interface.
+fn modules() -> [Module; 3] {
+    [
+        ("Forensics", forge_forensics::tools()),
+        ("Encoding", forge_encoding::tools()),
+        ("Crypto", forge_crypto::tools()),
+    ]
+}
+
+/// All tools from all modules.
 pub fn registry() -> impl Iterator<Item = &'static dyn Tool> {
-    [forge_forensics::tools(), forge_encoding::tools()].into_iter().flatten().copied()
+    modules().into_iter().flat_map(|m| m.1).copied()
 }
 
 /// Looks a tool up by id.
@@ -17,10 +29,20 @@ pub fn find(id: &str) -> Option<&'static dyn Tool> {
     registry().find(|t| t.info().id == id)
 }
 
+#[derive(Serialize)]
+struct Listed {
+    module: &'static str,
+    #[serde(flatten)]
+    info: ToolInfo,
+}
+
 /// Tool descriptions as JSON.
 #[wasm_bindgen]
 pub fn list_tools() -> String {
-    let tools: Vec<_> = registry().map(|t| t.info()).collect();
+    let tools: Vec<_> = modules()
+        .into_iter()
+        .flat_map(|(module, tools)| tools.iter().map(move |t| Listed { module, info: t.info() }))
+        .collect();
     serde_json::to_string(&tools).unwrap_or_else(|_| "[]".into())
 }
 

@@ -87,6 +87,28 @@ pub trait Tool: Sync {
     fn start(&self, params: &Params) -> Result<Box<dyn Session>, String>;
 }
 
+type Finish = Box<dyn FnOnce(Vec<u8>) -> Result<Output, String>>;
+
+struct Buffered(Vec<u8>, Finish);
+
+impl Session for Buffered {
+    fn update(&mut self, chunk: &[u8]) -> Result<bool, String> {
+        if self.0.len() + chunk.len() > MAX_INPUT {
+            return Err(format!("Input is larger than the {} MiB limit", MAX_INPUT >> 20));
+        }
+        self.0.extend_from_slice(chunk);
+        Ok(true)
+    }
+    fn finish(self: Box<Self>) -> Result<Output, String> {
+        (self.1)(self.0)
+    }
+}
+
+/// A session that collects up to [`MAX_INPUT`] bytes and then calls `finish`.
+pub fn buffered(finish: impl FnOnce(Vec<u8>) -> Result<Output, String> + 'static) -> Box<dyn Session> {
+    Box::new(Buffered(Vec::new(), Box::new(finish)))
+}
+
 /// Returns the option's value, or its default.
 pub fn param<'a>(params: &'a Params, id: &str, default: &'a str) -> &'a str {
     params.get(id).map_or(default, String::as_str)

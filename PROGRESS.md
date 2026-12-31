@@ -1,28 +1,31 @@
 # Progress
 
-## Done: v0.2
-- Module crates: core (contract only), forensics, encoding
-- Streaming interface for all tools; tool options drawn from Rust
-- Tools: File info, Hex view (read-only), Strings (UTF-8, UTF-16 LE/BE),
-  Flag search, Base64 decode
-- Cancel button
-- Tested: 6 integration tests; Chromium over HTTPS on Linux
+## Done: v0.3
+- Crates: core, forensics, encoding, crypto
+- Forensics: File info, Hex view, Strings, Flag search
+- Encoding: Base64 decode, Encode/decode (9 formats), Auto decode, JWT inspect
+- Crypto: Caesar, ROT47, Atbash, Vigenere, Affine, Rail fence, Columnar,
+  Bacon, Polybius, Frequency, Substitution (manual + solver), XOR (key,
+  single-byte, repeating, known plaintext), AES ECB/CBC decrypt, RSA attacks,
+  Hashes, Hash identify, Wordlist crack
+- Module cards and tool list are built from the engine
 
 ## Not yet tested
-- Real HCL laptop, systemd unit, Windows (certificate, Python method)
+- Real HCL laptop, systemd unit, Windows
 
 ## Known limits
-- Base64 decode: 64 MiB input
-- Strings: stops at 4 MiB of output; runs split at 4096 characters
-- Flag search: body up to 200 printable ASCII characters, ends at the first },
-  stops at 500 matches, does not look inside UTF-16 (run Strings first)
-- Preview shows the first 64 KiB
-- One WASM file for all modules
+- Most tools: 64 MiB input; XOR analysis: 64 KiB
+- Substitution solver needs long English text and may get rare letters wrong
+- Auto decode: does not try ciphers or carve files out of images; a layer
+  detected wrongly stops the chain
+- Vigenere has no automatic key recovery
+- Hash crack: unsalted, no mutation rules
+- AES: no GCM or CTR
 
 ## Rest of Forensics (not built)
 Header fixer, hex patcher, trailing data, EXIF, PNG chunks, carving, entropy,
 archive and PDF inspection, binary diff, timestamps
 
-## Planned additions
-RSA and AES, recursive decode/extraction, XOR known plaintext, PCAP file
-export, USB keyboard decode, ZIP cracking, writeup export
+## Next
+v0.4 Steganography. Later: PCAP export, USB keyboard decode, ZIP cracking,
+writeup export

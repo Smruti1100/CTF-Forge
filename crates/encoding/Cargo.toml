@@ -1,8 +1,11 @@
 [package]
 name = "forge-encoding"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 
 [dependencies]
 forge-core = { path = "../core" }
 base64 = "0.22"
+forge-forensics = { path = "../forensics" }
+flate2 = "1"
+serde_json = "1"
